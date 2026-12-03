@@ -1,0 +1,8 @@
+logs/*
+!logs/.gitkeep
+results/*
+!results/.gitkeep
+slides/*_files/
+.DS_Store
+.Rhistory
+__pycache__/

@@ -1,0 +1,10 @@
+# conda env create -f python/environment.yml   (inside an srun session)
+name: stat-hpc
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.12
+  - numpy
+  - pandas
+  - statsmodels

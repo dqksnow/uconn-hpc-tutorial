@@ -1,0 +1,299 @@
+---
+title: "Statistical Computing on UConn HPC"
+subtitle: "From your laptop to a parallel simulation study"
+author: "Computer Committee"
+date: today
+format:
+  revealjs:
+    theme:
+      - default
+      - styles.scss
+    slide-number: true
+    transition: fade
+    code-overflow: wrap
+    code-line-numbers: false
+    embed-resources: true
+    footer: "UConn Storrs HPC • Statistics PhD tutorial"
+execute:
+  enabled: false
+---
+
+## Today: one simulation study, start to finish
+
+```text
+ laptop ──upload──▶ cluster ──setup──▶ test ──▶ batch job ──▶ job array
+   ▲                                                              │
+   └────────────── download ◀── aggregate ◀── monitor ◀───────────┘
+```
+
+- **Study:** OLS vs Huber regression when the errors are heavy-tailed
+- **Design:** 3 sample sizes ($n = 50, 200, 1000$) × 3 error distributions
+  = 9 scenarios, 2,000 replications each
+- **All code:** <https://github.com/dqksnow/uconn-hpc-tutorial>.
+  Rerun every step yourself after the session.
+
+## Why a cluster?
+
+A simulation study is usually **many independent runs**:
+scenarios × replications × methods.
+
+- Your laptop runs them one after another (or on a few cores).
+- The cluster runs hundreds at once, for hours, while your laptop is closed.
+
+**Key idea:** split the work into independent pieces (here, one per
+scenario) and let the scheduler run the pieces in parallel.
+
+## How the cluster is organized
+
+```text
+ Your laptop
+     │  ssh (VPN when off campus)
+     ▼
+ Login node   ── edit files, move files, submit jobs. Nothing heavy.
+     │  Slurm (the scheduler) decides where and when jobs run
+     ▼
+ Compute nodes ── R runs here: up to 126 cores, ~490 GB RAM each
+     │
+     ▼
+ Storage: home, /scratch, /shared (visible from every node)
+```
+
+The login node is shared by 20–40 people at once.
+**Everything computational goes through Slurm.**
+
+## Getting in
+
+Before your first login:
+
+1. **Account:** free, but a faculty member (your advisor) must sponsor
+   it. Approval takes some time, so apply early.
+2. **VPN:** required off campus (Cisco AnyConnect).
+3. **SSH client:** Terminal (Mac/Linux) or MobaXterm (Windows).
+
+```bash
+ssh NETID@hpc2.storrs.hpc.uconn.edu     # password + Duo
+```
+
+If `hpc2` hangs, try `login4`, `login5`, or `login6` instead of `hpc2`.
+
+## The command line in one slide
+
+| Command | Does | Command | Does |
+|---|---|---|---|
+| `pwd` | where am I? | `cat f` | print a file |
+| `ls -l` | list files | `less f` | page through (`q` quits) |
+| `cd dir` | move (`cd ~` = home) | `nano f` | edit a file |
+| `mkdir d` | new folder | `cp a b` | copy |
+| `mv a b` | move / rename | `rm f` | delete (**no undo**) |
+
+`Tab` completes names, `↑` recalls commands, `Ctrl+C` stops a command.
+
+## Where your files live
+
+| Place | Path | Size | Backed up | Use for |
+|---|---|---|---|---|
+| Home | `~` | 300 GB | daily snapshots | code, packages, small results |
+| Scratch | `/scratch/<PI>/<NetID>` | 1 TB per group | **no** | big temporary files |
+| Shared | `/shared/<PI>/<NetID>` | 1 TB per group | daily snapshots | results you keep, shared with your group |
+
+Files in `/scratch` are **deleted after 60 days** without modification.
+Never keep anything there you can't regenerate.
+
+## Getting the code onto the cluster
+
+On the cluster, clone the repository:
+
+```bash
+git clone https://github.com/dqksnow/uconn-hpc-tutorial.git
+cd uconn-hpc-tutorial
+```
+
+Or copy your own folder up **from your laptop**:
+
+```bash
+scp -r my_project NETID@hpc2.storrs.hpc.uconn.edu:~/
+rsync -av my_project/ NETID@hpc2.storrs.hpc.uconn.edu:~/my_project/
+```
+
+`rsync` only sends what changed, so use it when you update files.
+
+## The login node will stop you
+
+On the login node, modules can't be loaded and programs are blocked:
+
+```text
+[netid@login5 ~]$ module load r/4.6.1        # fails here
+[netid@login5 ~]$ ./myscript.sh
+-bash: ./myscript.sh: Permission denied      # use: bash myscript.sh
+```
+
+Ask Slurm for an **interactive session** on a compute node instead:
+
+```bash
+srun --partition=general --exclude=cn[473-479] \
+     --ntasks=1 --mem=4G --time=01:00:00 --pty bash
+```
+
+The prompt changes from `login5` to a node name such as `cn566`.
+Type `exit` when done, so the resources are released.
+
+## Trying the code interactively
+
+On the compute node:
+
+```bash
+module load r/4.6.1          # the cluster's R
+Rscript R/sim_one.R 1 50     # scenario 1, only 50 replications
+```
+
+```text
+Scenario 1 ( n = 50 , errors = normal ) -> results/scenario_01.csv
+```
+
+Run something tiny first. If it fails here, it would fail as a job too.
+
+## Installing R packages
+
+Packages go into a personal library in your home folder (`~/rlibs`):
+
+```bash
+export R_LIBS_USER=~/rlibs   # tell R where your packages live
+Rscript setup/install_packages.R
+```
+
+which runs:
+
+```r
+install.packages("data.table", lib = Sys.getenv("R_LIBS_USER"),
+                 repos = "https://cloud.r-project.org")
+```
+
+Install **once** (or with `sbatch jobs/00_setup.sh`), never inside every
+simulation job.
+
+## A batch job script: `jobs/01_test.sh`
+
+```bash
+#!/bin/bash
+#SBATCH --job-name=test
+#SBATCH --partition=general
+#SBATCH --exclude=cn[473-479]   # required on general
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=1       # cores
+#SBATCH --mem=2G                # memory
+#SBATCH --time=00:10:00         # killed after 10 minutes
+#SBATCH --output=logs/%x_%j.out # %x = name, %j = job id
+
+module purge
+module load r/4.6.1
+export R_LIBS_USER="$HOME/rlibs"
+Rscript R/sim_one.R 1 50
+```
+
+The `#SBATCH` lines are the **request**; the rest is **what to run**.
+
+## Submit, watch, read the log
+
+```bash
+sbatch jobs/01_test.sh        # Submitted batch job 5341738
+squeue --me                   # ST: PD = waiting, R = running
+cat logs/test_5341738.out     # output and error messages
+scancel 5341738               # cancel if something is wrong
+```
+
+You can log out; the job keeps running.
+Submit from the repo folder: paths in the scripts are relative to it.
+
+## Request what you use: `seff`
+
+After a job finishes:
+
+```text
+$ seff 5341738                          # example output
+State: COMPLETED (exit code 0)
+CPU Efficiency: 96.0% of 00:00:25 core-walltime
+Memory Utilized: 180 MB
+Memory Efficiency: 8.8% of 2.00 GB
+```
+
+- Memory far below the request? Ask for less next time.
+- Job killed with `TIMEOUT` or `OUT_OF_MEMORY`? Ask for more.
+- Smaller requests start sooner, and leave room for everyone else.
+
+## Going parallel: a job array
+
+`jobs/02_array.sh` has the same header plus:
+
+```bash
+#SBATCH --array=1-9%3              # tasks 1..9, at most 3 at once
+#SBATCH --output=logs/%x_%A_%a.out # one log per task
+
+Rscript R/sim_one.R "$SLURM_ARRAY_TASK_ID"
+```
+
+Inside `R/sim_one.R`, the task id picks the scenario **and** the seed:
+
+```r
+id <- as.integer(commandArgs(trailingOnly = TRUE)[1])
+set.seed(20261203 + id)      # different, reproducible seed per task
+```
+
+One task = one scenario = one small result file.
+
+## Combining the results
+
+`jobs/submit_all.sh` submits the array, then a job that waits for it:
+
+```bash
+array_id=$(sbatch --parsable jobs/02_array.sh)
+sbatch --dependency=afterok:"$array_id" jobs/03_aggregate.sh
+```
+
+`R/aggregate.R` stacks the 9 files into `results/summary.csv`:
+
+```r
+files <- list.files("results", pattern = "^scenario_\\d+\\.csv$",
+                    full.names = TRUE)
+fwrite(rbindlist(lapply(files, fread)), "results/summary.csv")
+```
+
+## Bringing results home
+
+From your **laptop**:
+
+```bash
+# inside your local copy of the repo
+scp NETID@hpc2.storrs.hpc.uconn.edu:~/uconn-hpc-tutorial/results/summary.csv \
+    results/
+Rscript R/plot_results.R        # RMSE vs n, OLS vs Huber -> results/rmse.pdf
+```
+
+On the cluster, copy results you want to keep to your group's folder:
+
+```bash
+cp -r results /shared/<PI>/<NetID>/hpc-tutorial-results
+```
+
+## When things go wrong
+
+| You see | Usually means |
+|---|---|
+| No log file at all | `logs/` folder missing; create it and resubmit |
+| `module: command not found` or blocked | you are on the login node: use `srun` or `sbatch` |
+| `Permission denied` on `./x.sh` | run `bash x.sh` instead |
+| `there is no package called ...` | `R_LIBS_USER` not set, or package not installed |
+| `TIMEOUT`, `OUT_OF_MEMORY` | raise `--time` or `--mem` (check `seff`) |
+| `Invalid account or account/partition` | add `--account=<PI NetID>` |
+
+Still stuck? Email **hpc@uconn.edu** with the job id, script, and error.
+
+## Learn later (on your own)
+
+- **`LEARN_MORE.md`** in the repo: SSH keys (skip Duo), the Jupyter
+  portal, VS Code on a compute node, Globus, GPUs, parallel R inside one
+  job, `renv`, and more.
+- **Python** versions of every script: `python/` and `jobs/py_array.sh`.
+- **UConn HPC Knowledge Base:**
+  <https://kb.uconn.edu/space/SH/27633025066/Getting+Started>
+
+> **Test small → submit → monitor → right-size → scale out → collect.**
