@@ -11,7 +11,8 @@ Settings:  r = 200 k for setting k = 1, ..., 10.
 Each run:  1000 replications, spread over the available cores
            (SLURM_CPUS_PER_TASK on the cluster, all cores on a laptop);
            MSE = average of ||beta_hat - beta||^2.
-Seed:      replication b of setting k uses seed 1000 k + b.
+Seed:      replication b of setting k uses seed 10^6 k + b, so settings
+           never share seeds (up to 10^6 replications).
 
 Usage:     python python/sim_one.py <setting id, 1-10>
 """
@@ -38,7 +39,7 @@ def fit(X, y, w=None):
 
 
 def one_rep(b):
-    rng = np.random.default_rng(1000 * setting + b)
+    rng = np.random.default_rng(1_000_000 * setting + b)
     X = np.column_stack([np.ones(N), rng.standard_normal((N, 5))])
     p = 1 / (1 + np.exp(-X @ beta))
     y = rng.binomial(1, p)

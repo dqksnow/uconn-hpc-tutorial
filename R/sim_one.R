@@ -15,8 +15,9 @@
 #            cores (SLURM_CPUS_PER_TASK on the cluster, all cores on a
 #            laptop). Each replication draws new full data. Reports the
 #            MSE, the average of ||beta_hat - beta||^2, for each method.
-# Seed:      replication b of setting id uses set.seed(1000 * id + b), so
-#            results do not depend on the number of cores.
+# Seed:      replication b of setting id uses set.seed(1e6 * id + b), so
+#            results do not depend on the number of cores, and settings
+#            never share seeds (up to 10^6 replications).
 #
 # Usage:     Rscript R/sim_one.R <setting id, 1-10>
 
@@ -29,7 +30,7 @@ beta <- rep(0.5, 6)  # intercept and 5 slopes
 cores <- as.integer(Sys.getenv("SLURM_CPUS_PER_TASK", detectCores()))
 
 one_rep <- function(b) {
-  set.seed(1000 * id + b)
+  set.seed(1e6 * id + b)
   X <- matrix(rnorm(N * 5), N, 5)                    # full data
   p <- plogis(beta[1] + drop(X %*% beta[-1]))
   y <- rbinom(N, 1, p)

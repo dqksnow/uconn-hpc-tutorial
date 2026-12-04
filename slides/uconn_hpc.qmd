@@ -315,7 +315,7 @@ combine → laptop.
 ::: {.small-text}
 ```r
 one_rep <- function(b) {
-  set.seed(1000 * id + b)
+  set.seed(1e6 * id + b)
   X <- matrix(rnorm(N * 5), N, 5)                    # full data
   p <- plogis(beta[1] + drop(X %*% beta[-1]))
   y <- rbinom(N, 1, p)
@@ -333,6 +333,8 @@ one_rep <- function(b) {
 }
 ```
 :::
+
+A better way to handle parallel random numbers: see `LEARN_MORE.md`.
 
 ## Parallel on two levels
 

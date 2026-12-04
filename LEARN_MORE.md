@@ -31,7 +31,14 @@ Topics left out of the session. Links go to the UConn HPC Knowledge Base
 
 **Reproducible R**
 
-- Parallel random number streams (`L'Ecuyer-CMRG`)
+- Parallel random number streams, the recommended way to seed parallel
+  simulations: `RNGkind("L'Ecuyer-CMRG")` with `parallel::nextRNGStream`
+  (one stream per setting) and `nextRNGSubStream` (one substream per
+  replication); results do not depend on the number of cores.
+  [R: vignette("parallel"), section "Random-number
+  generation"](https://stat.ethz.ch/R-manual/R-devel/library/parallel/doc/parallel.pdf).
+  Python: `np.random.default_rng([setting, b])`
+  ([NumPy: SeedSequence](https://numpy.org/doc/stable/reference/random/parallel.html)).
 - Pinning package versions per project (`renv`)
 
 **Rules and help**
