@@ -1,55 +1,66 @@
-"""Python version of R/sim_one.R (same design, same scenario numbering).
+"""Python version of R/sim_one.R (same design, same setting numbering).
 
-Model:     y = 1 + 2 x + e,  x ~ N(0, 1)
-Errors:    normal; t with 3 df; contaminated (90% N(0,1), 10% N(0,10^2))
-Scenarios: n in {50, 200, 1000} x 3 error types = 9 scenarios
-Seed:      20261203 + scenario id
+Full data: N = 10000, 5 covariates, x_i ~ N(0, I_5),
+           P(y_i = 1 | x_i) = p_i = 1 / (1 + exp(-(b0 + x_i' b))),
+           beta = (b0, b) = (0.5, ..., 0.5).
+Methods:   full (all N, reference); uniform (r draws, uniform); lopt
+           (L-optimal: r draws with probability proportional to
+           |y_i - p_i| * ||(1, x_i)||, true p_i, MLE weighted by
+           1 / probability). Subsamples are drawn with replacement.
+Settings:  r = 200 k for setting k = 1, ..., 10.
+Each run:  1000 replications, spread over the available cores
+           (SLURM_CPUS_PER_TASK on the cluster, all cores on a laptop);
+           MSE = average of ||beta_hat - beta||^2.
+Seed:      replication b of setting k uses seed 1000 k + b.
 
-Usage:     python python/sim_one.py <scenario id, 1-9> [B]
+Usage:     python python/sim_one.py <setting id, 1-10>
 """
+import os
 import sys
-from pathlib import Path
+from multiprocessing import Pool
 
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 
-scenario = int(sys.argv[1])
-B = int(sys.argv[2]) if len(sys.argv) > 2 else 2000
-
-grid = [(n, e) for e in ["normal", "t3", "contaminated"]
-        for n in [50, 200, 1000]]
-n, error = grid[scenario - 1]
-rng = np.random.default_rng(20261203 + scenario)
+setting = int(sys.argv[1])  # 1, 2, ..., 10
+r = 200 * setting
+N = 10000
+beta = np.full(6, 0.5)  # intercept and 5 slopes
+cores = int(os.environ.get("SLURM_CPUS_PER_TASK", os.cpu_count()))
 
 
-def draw_errors(size):
-    if error == "normal":
-        return rng.standard_normal(size)
-    if error == "t3":
-        return rng.standard_t(3, size)
-    outlier = rng.random(size) < 0.1
-    return np.where(outlier, rng.normal(0, 10, size),
-                    rng.standard_normal(size))
+def fit(X, y, w=None):
+    """(Weighted) logistic MLE, like R's glm(); X includes the 1s."""
+    w = None if w is None else w / w.mean()
+    return sm.GLM(y, X, family=sm.families.Binomial(),
+                  var_weights=w).fit().params
 
 
-est = np.empty((B, 2))
-for b in range(B):
-    x = rng.standard_normal(n)
-    y = 1 + 2 * x + draw_errors(n)
-    X = sm.add_constant(x)
-    est[b, 0] = sm.OLS(y, X).fit().params[1]
-    est[b, 1] = sm.RLM(y, X, M=sm.robust.norms.HuberT()).fit().params[1]
+def one_rep(b):
+    rng = np.random.default_rng(1000 * setting + b)
+    X = np.column_stack([np.ones(N), rng.standard_normal((N, 5))])
+    p = 1 / (1 + np.exp(-X @ beta))
+    y = rng.binomial(1, p)
 
-res = pd.DataFrame({
-    "scenario": scenario, "n": n, "error": error,
-    "method": ["ols", "huber"],
-    "bias": est.mean(axis=0) - 2,
-    "rmse": np.sqrt(((est - 2) ** 2).mean(axis=0)),
-    "B": B,
-})
+    unif = rng.integers(0, N, r)
+    L_opt_prob = np.abs(y - p) * np.linalg.norm(X, axis=1)
+    L_opt_prob /= L_opt_prob.sum()
+    lopt = rng.choice(N, r, replace=True, p=L_opt_prob)
 
-Path("results").mkdir(exist_ok=True)
-out = f"results/py_scenario_{scenario:02d}.csv"
-res.to_csv(out, index=False)
-print(f"Scenario {scenario} (n = {n}, errors = {error}) -> {out}")
+    est = [fit(X, y),
+           fit(X[unif], y[unif]),
+           fit(X[lopt], y[lopt], 1 / L_opt_prob[lopt])]
+    return [np.sum((e - beta) ** 2) for e in est]
+
+
+if __name__ == "__main__":
+    with Pool(cores) as pool:
+        se = np.array(pool.map(one_rep, range(1, 1001)))  # 1000 x 3
+
+    res = pd.DataFrame({
+        "setting": setting, "r": r, "method": ["full", "uniform", "lopt"],
+        "mse": se.mean(axis=0),
+    })
+    res.to_csv(f"results/py_setting_{setting:02d}.csv", index=False)
+    print(f"Setting {setting} done, r = {r} on {cores} cores")

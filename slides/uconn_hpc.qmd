@@ -1,47 +1,44 @@
 ---
 title: "Statistical Computing on UConn HPC"
-subtitle: "From your laptop to a parallel simulation study"
-author: "Computer Committee"
-date: today
+date: 2026-12-04
 format:
   revealjs:
     theme:
       - default
       - styles.scss
+    width: 1280
+    height: 720
+    margin: 0.04
+    center: false
     slide-number: true
-    transition: fade
+    transition: none
     code-overflow: wrap
     code-line-numbers: false
     embed-resources: true
-    footer: "UConn Storrs HPC • Statistics PhD tutorial"
+    html-math-method: katex
 execute:
   enabled: false
 ---
 
-## Today: one simulation study, start to finish
+## After this tutorial, you will be able to
 
-```text
- laptop ──upload──▶ cluster ──setup──▶ test ──▶ batch job ──▶ job array
-   ▲                                                              │
-   └────────────── download ◀── aggregate ◀── monitor ◀───────────┘
-```
+1. Get started on UConn HPC: log in and run commands on the cluster.
+2. Run a typical statistical simulation study on the cluster, with many
+   jobs running in parallel.
+3. Transfer files between your laptop and the cluster.
 
-- **Study:** OLS vs Huber regression when the errors are heavy-tailed
-- **Design:** 3 sample sizes ($n = 50, 200, 1000$) × 3 error distributions
-  = 9 scenarios, 2,000 replications each
-- **All code:** <https://github.com/dqksnow/uconn-hpc-tutorial>.
-  Rerun every step yourself after the session.
+All materials: <https://github.com/dqksnow/uconn-hpc-tutorial>
 
-## Why a cluster?
+## What is UConn HPC, and why use it?
 
-A simulation study is usually **many independent runs**:
-scenarios × replications × methods.
+- A *cluster* is many computers (*nodes*) working together. A
+  scheduler, *Slurm*, decides whose work runs on which node and when.
+- *UConn HPC* (Storrs) is the university's shared cluster, free for
+  UConn researchers.
 
-- Your laptop runs them one after another (or on a few cores).
-- The cluster runs hundreds at once, for hours, while your laptop is closed.
-
-**Key idea:** split the work into independent pieces (here, one per
-scenario) and let the scheduler run the pieces in parallel.
+A statistical simulation study is usually many independent runs
+(scenarios × replications). Split it into pieces and let Slurm run them
+in parallel on many nodes and many cores.
 
 ## How the cluster is organized
 
@@ -49,127 +46,128 @@ scenario) and let the scheduler run the pieces in parallel.
  Your laptop
      │  ssh (VPN when off campus)
      ▼
- Login node   ── edit files, move files, submit jobs. Nothing heavy.
-     │  Slurm (the scheduler) decides where and when jobs run
+ Login node    ── you log in here: edit files, move files, submit jobs
+     │  Slurm sends your jobs to the compute nodes
      ▼
- Compute nodes ── R runs here: up to 126 cores, ~490 GB RAM each
-     │
-     ▼
- Storage: home, /scratch, /shared (visible from every node)
-```
+ Compute nodes ── your jobs run here
 
-The login node is shared by 20–40 people at once.
-**Everything computational goes through Slurm.**
+ Storage (home, /scratch, /shared) ── all your files are here, not on
+                                      the nodes; every node sees them
+```
 
 ## Getting in
 
 Before your first login:
 
-1. **Account:** free, but a faculty member (your advisor) must sponsor
+1. Account: free, but a faculty member (your advisor) must sponsor
    it. Approval takes some time, so apply early.
-2. **VPN:** required off campus (Cisco AnyConnect).
-3. **SSH client:** Terminal (Mac/Linux) or MobaXterm (Windows).
+2. VPN: required off campus (Cisco AnyConnect).
+3. A program to log in to a remote computer (an SSH client): Terminal
+   on Mac/Linux, PowerShell or MobaXterm on Windows.
 
 ```bash
-ssh NETID@hpc2.storrs.hpc.uconn.edu     # password + Duo
+ssh NETID@hpc2.storrs.hpc.uconn.edu     # log in: password, then Duo
 ```
 
-If `hpc2` hangs, try `login4`, `login5`, or `login6` instead of `hpc2`.
+Typing the password and Duo every time gets tedious: set up SSH keys
+once and log in without them (see `LEARN_MORE.md`).
 
-## The command line in one slide
+## Commonly used commands
 
-| Command | Does | Command | Does |
-|---|---|---|---|
-| `pwd` | where am I? | `cat f` | print a file |
-| `ls -l` | list files | `less f` | page through (`q` quits) |
-| `cd dir` | move (`cd ~` = home) | `nano f` | edit a file |
-| `mkdir d` | new folder | `cp a b` | copy |
-| `mv a b` | move / rename | `rm f` | delete (**no undo**) |
+```bash
+pwd                       # where am I? (full path of this folder)
+ls                        # list files here (ls -l: with sizes, dates)
+cd R                      # go into folder R
+cd ..                     # go up one folder
+cd -                      # go back to the folder you were in before
+cd ~                      # go to your home folder
+mkdir backup              # make a new folder
+cp R/sim_one.R backup/    # copy a file into another folder
+mv old.R new.R            # rename (or move) a file
+rm old.R                  # delete a file (no undo)
+cat results/summary.csv   # print a file
+nano jobs/01_test.sh      # edit a file (Ctrl+O saves, Ctrl+X exits)
+```
 
 `Tab` completes names, `↑` recalls commands, `Ctrl+C` stops a command.
 
 ## Where your files live
 
+After you log in, the prompt `[NETID@login6 ~]$` means: user NETID,
+on login node `login6`, in your home folder `~`.
+
 | Place | Path | Size | Backed up | Use for |
 |---|---|---|---|---|
-| Home | `~` | 300 GB | daily snapshots | code, packages, small results |
-| Scratch | `/scratch/<PI>/<NetID>` | 1 TB per group | **no** | big temporary files |
-| Shared | `/shared/<PI>/<NetID>` | 1 TB per group | daily snapshots | results you keep, shared with your group |
+| Home | `~` | 300 GB | yes | code, packages, small results |
+| Scratch | `/scratch/<PI>/<NetID>` | 1 TB per group | no | big temporary files |
+| Shared | `/shared/<PI>/<NetID>` | 1 TB per group | yes | results you keep, shared with your group |
 
-Files in `/scratch` are **deleted after 60 days** without modification.
+Files in `/scratch` are deleted after 60 days without modification.
 Never keep anything there you can't regenerate.
 
-## Getting the code onto the cluster
+## Getting files onto the cluster
 
-On the cluster, clone the repository:
+The tutorial code: on the cluster, download it with `git`:
 
 ```bash
 git clone https://github.com/dqksnow/uconn-hpc-tutorial.git
-cd uconn-hpc-tutorial
+cd uconn-hpc-tutorial          # run all later commands from here
 ```
 
-Or copy your own folder up **from your laptop**:
+Your own folder: on your laptop, copy it up with `scp` or `rsync`:
 
 ```bash
-scp -r my_project NETID@hpc2.storrs.hpc.uconn.edu:~/
-rsync -av my_project/ NETID@hpc2.storrs.hpc.uconn.edu:~/my_project/
+scp -r   ~/Documents/my_project  NETID@hpc2.storrs.hpc.uconn.edu:~/
+rsync -av ~/Documents/my_project  NETID@hpc2.storrs.hpc.uconn.edu:~/
 ```
 
-`rsync` only sends what changed, so use it when you update files.
+- First path: the folder on your laptop. After the `:`: where it goes
+  on the cluster (`~/` = your home).
+- `scp -r` copies the whole folder every time. `rsync -av` copies only
+  what changed, so use it to send updates.
 
-## The login node will stop you
-
-On the login node, modules can't be loaded and programs are blocked:
+## The login node does not let you run programs
 
 ```text
-[netid@login5 ~]$ module load r/4.6.1        # fails here
-[netid@login5 ~]$ ./myscript.sh
--bash: ./myscript.sh: Permission denied      # use: bash myscript.sh
+[NETID@login6 ~]$ module load r/4.6.1     # blocked: no R here
 ```
 
-Ask Slurm for an **interactive session** on a compute node instead:
+To run R, ask Slurm for a compute node and work there as on your laptop:
 
 ```bash
-srun --partition=general --exclude=cn[473-479] \
-     --ntasks=1 --mem=4G --time=01:00:00 --pty bash
+srun --partition=general --exclude=cn[473-479] --cpus-per-task=4 \
+     --mem=4G --time=01:00:00 --pty bash   # wait for the prompt to change
+module load r/4.6.1                        # now on e.g. cn566
+Rscript R/sim_one.R 1                      # try one setting
+exit                                       # give the node back
 ```
 
-The prompt changes from `login5` to a node name such as `cn566`.
-Type `exit` when done, so the resources are released.
-
-## Trying the code interactively
-
-On the compute node:
-
-```bash
-module load r/4.6.1          # the cluster's R
-Rscript R/sim_one.R 1 50     # scenario 1, only 50 replications
-```
-
-```text
-Scenario 1 ( n = 50 , errors = normal ) -> results/scenario_01.csv
-```
-
-Run something tiny first. If it fails here, it would fail as a job too.
+For real runs, put the commands in a job script (`.sh`) that tells Slurm
+what to run and what it needs, and submit it with `sbatch`.
 
 ## Installing R packages
 
-Packages go into a personal library in your home folder (`~/rlibs`):
+Once: make a folder for your packages and tell R to use it.
 
 ```bash
-export R_LIBS_USER=~/rlibs   # tell R where your packages live
+mkdir ~/rlibs
+echo 'R_LIBS_USER=~/rlibs' >> ~/.Renviron   # R reads ~/.Renviron at start
+```
+
+Then, on a compute node, install what you need:
+
+```bash
 Rscript setup/install_packages.R
 ```
 
-which runs:
+which runs (`repos` = where to download from, here CRAN):
 
 ```r
-install.packages("data.table", lib = Sys.getenv("R_LIBS_USER"),
-                 repos = "https://cloud.r-project.org")
+install.packages("data.table", repos = "https://cloud.r-project.org")
 ```
 
-Install **once** (or with `sbatch jobs/00_setup.sh`), never inside every
-simulation job.
+Install each package once: `~/rlibs` is on the shared storage, so every
+node and every job sees it.
 
 ## A batch job script: `jobs/01_test.sh`
 
@@ -178,31 +176,33 @@ simulation job.
 #SBATCH --job-name=test
 #SBATCH --partition=general
 #SBATCH --exclude=cn[473-479]   # required on general
-#SBATCH --ntasks=1
-#SBATCH --cpus-per-task=1       # cores
-#SBATCH --mem=2G                # memory
+#SBATCH --cpus-per-task=4       # cores
+#SBATCH --mem=4G                # memory
 #SBATCH --time=00:10:00         # killed after 10 minutes
 #SBATCH --output=logs/%x_%j.out # %x = name, %j = job id
 
-module purge
+module purge                    # unload all modules: start clean
 module load r/4.6.1
-export R_LIBS_USER="$HOME/rlibs"
-Rscript R/sim_one.R 1 50
+Rscript R/sim_one.R 1
 ```
 
-The `#SBATCH` lines are the **request**; the rest is **what to run**.
+The `#SBATCH` lines are the request; the rest is what to run.
 
 ## Submit, watch, read the log
 
 ```bash
 sbatch jobs/01_test.sh        # Submitted batch job 5341738
 squeue --me                   # ST: PD = waiting, R = running
-cat logs/test_5341738.out     # output and error messages
+cat logs/test_5341738.out     # read the log file
 scancel 5341738               # cancel if something is wrong
 ```
 
-You can log out; the job keeps running.
-Submit from the repo folder: paths in the scripts are relative to it.
+The log file holds everything the job prints: R's output, warnings and
+error messages, and messages from Slurm (for example, when it stops the
+job).
+
+You can log out; the job keeps running. Submit from the repo folder:
+paths in the scripts are relative to it.
 
 ## Request what you use: `seff`
 
@@ -211,9 +211,9 @@ After a job finishes:
 ```text
 $ seff 5341738                          # example output
 State: COMPLETED (exit code 0)
-CPU Efficiency: 96.0% of 00:00:25 core-walltime
-Memory Utilized: 180 MB
-Memory Efficiency: 8.8% of 2.00 GB
+CPU Efficiency: 92.0% of 00:01:20 core-walltime
+Memory Utilized: 600 MB
+Memory Efficiency: 14.6% of 4.00 GB
 ```
 
 - Memory far below the request? Ask for less next time.
@@ -222,50 +222,54 @@ Memory Efficiency: 8.8% of 2.00 GB
 
 ## Going parallel: a job array
 
-`jobs/02_array.sh` has the same header plus:
+`jobs/02_array.sh` is like the test script, with these lines changed:
 
 ```bash
-#SBATCH --array=1-9%3              # tasks 1..9, at most 3 at once
-#SBATCH --output=logs/%x_%A_%a.out # one log per task
+#SBATCH --array=1-10               # tasks 1, 2, ..., 10
+#SBATCH --cpus-per-task=32         # cores for each task
+#SBATCH --mem=16G                  # memory for each task
+#SBATCH --output=logs/%x_%A_%a.out # one log file per task
 
 Rscript R/sim_one.R "$SLURM_ARRAY_TASK_ID"
 ```
 
-Inside `R/sim_one.R`, the task id picks the scenario **and** the seed:
+Slurm runs this script 10 times. In task $k$, `$SLURM_ARRAY_TASK_ID` is
+$k$, and R reads it as a command-line argument:
 
 ```r
-id <- as.integer(commandArgs(trailingOnly = TRUE)[1])
-set.seed(20261203 + id)      # different, reproducible seed per task
+id <- as.integer(commandArgs(trailingOnly = TRUE)[1])  # 1, 2, ..., 10
 ```
 
-One task = one scenario = one small result file.
+The id picks the setting: one task = one setting = one small result
+file. Each task gets its own 32 cores.
 
 ## Combining the results
 
-`jobs/submit_all.sh` submits the array, then a job that waits for it:
-
 ```bash
-array_id=$(sbatch --parsable jobs/02_array.sh)
-sbatch --dependency=afterok:"$array_id" jobs/03_aggregate.sh
+sbatch jobs/02_array.sh       # Submitted batch job 5341800
+squeue --me                   # wait until all 10 tasks are done
+sbatch jobs/03_aggregate.sh   # combine the 10 result files
 ```
 
-`R/aggregate.R` stacks the 9 files into `results/summary.csv`:
+`jobs/03_aggregate.sh` runs `R/aggregate.R`, which stacks the 10 files
+into `results/summary.csv`:
 
 ```r
-files <- list.files("results", pattern = "^scenario_\\d+\\.csv$",
+files <- list.files("results", pattern = "^setting_\\d+\\.csv$",
                     full.names = TRUE)
-fwrite(rbindlist(lapply(files, fread)), "results/summary.csv")
+res <- rbindlist(lapply(files, fread))
+fwrite(res, "results/summary.csv")
 ```
 
 ## Bringing results home
 
-From your **laptop**:
+From your laptop:
 
 ```bash
 # inside your local copy of the repo
 scp NETID@hpc2.storrs.hpc.uconn.edu:~/uconn-hpc-tutorial/results/summary.csv \
     results/
-Rscript R/plot_results.R        # RMSE vs n, OLS vs Huber -> results/rmse.pdf
+Rscript R/plot_results.R        # MSE vs r -> results/mse.pdf
 ```
 
 On the cluster, copy results you want to keep to your group's folder:
@@ -274,26 +278,94 @@ On the cluster, copy results you want to keep to your group's folder:
 cp -r results /shared/<PI>/<NetID>/hpc-tutorial-results
 ```
 
+That closes the full loop: laptop → cluster → test → job array →
+combine → laptop.
+
 ## When things go wrong
 
-| You see | Usually means |
-|---|---|
-| No log file at all | `logs/` folder missing; create it and resubmit |
-| `module: command not found` or blocked | you are on the login node: use `srun` or `sbatch` |
-| `Permission denied` on `./x.sh` | run `bash x.sh` instead |
-| `there is no package called ...` | `R_LIBS_USER` not set, or package not installed |
-| `TIMEOUT`, `OUT_OF_MEMORY` | raise `--time` or `--mem` (check `seff`) |
-| `Invalid account or account/partition` | add `--account=<PI NetID>` |
+| Where | You see | Fix |
+|---|---|---|
+| terminal | `module load` fails | you are on the login node: use `srun` or `sbatch` |
+| terminal | `ssh` hangs | try `login4`, `login5` or `login6` instead of `hpc2` |
+| terminal | no log file at all | create the `logs/` folder and resubmit |
+| log file | `there is no package called ...` | install the package |
+| `seff` | `TIMEOUT` or `OUT_OF_MEMORY` | raise `--time` or `--mem` |
 
-Still stuck? Email **hpc@uconn.edu** with the job id, script, and error.
+: {tbl-colwidths="[12,38,50]"}
+
+## The example: subsampling for logistic regression
+
+- Full data: $N = 10{,}000$ observations from a logistic regression with
+  an intercept and 5 covariates; all coefficients $0.5$.
+- Estimate $\beta$ from a subsample of size $r$: uniform, or L-optimal
+  (probability $\propto |y_i - p_i|\,\|(1, \mathbf{x}_i)\|$, fit with
+  inverse-probability weights).
+- Repeat 1000 times: generate a new full data set, compute both
+  subsample estimators (and the full-data fit) on it.
+- $r = 200, 400, \dots, 2000$: 1000 replicates × 10 settings × 2 methods.
+- $\text{MSE} = \mathbb{E}\|\hat{\beta} - \beta\|^2$, estimated by the
+  average over the 1000 replicates.
+
+## One replicate in R (`R/sim_one.R`)
+
+::: {.small-text}
+```r
+one_rep <- function(b) {
+  set.seed(1000 * id + b)
+  X <- matrix(rnorm(N * 5), N, 5)                    # full data
+  p <- plogis(beta[1] + drop(X %*% beta[-1]))
+  y <- rbinom(N, 1, p)
+  unif <- sample(N, r, replace = TRUE)               # uniform subsample
+  L_opt_prob <- abs(y - p) * sqrt(1 + rowSums(X^2))  # L-optimal
+  L_opt_prob <- L_opt_prob / sum(L_opt_prob)
+  lopt <- sample(N, r, replace = TRUE, prob = L_opt_prob)
+  w <- 1 / L_opt_prob[lopt]                          # IPW weights
+  est <- rbind(
+    full    = coef(glm(y ~ X, family = binomial)),
+    uniform = coef(glm(y[unif] ~ X[unif, ], family = binomial)),
+    lopt    = coef(glm(y[lopt] ~ X[lopt, ], family = quasibinomial,
+                       weights = w / mean(w))))
+  rowSums(sweep(est, 2, beta)^2)                     # ||beta_hat - beta||^2
+}
+```
+:::
+
+## Parallel on two levels
+
+On a laptop: one R process spreads the 1000 replicates over all its
+cores (e.g. 8). On the cluster: 10 tasks, one per setting, each with 32
+cores, so 320 cores at once.
+
+```bash
+#SBATCH --array=1-10               # 10 tasks: one per setting
+#SBATCH --cpus-per-task=32         # 32 cores for each task
+export OMP_NUM_THREADS=1           # one thread per R process
+```
+
+```r
+library(parallel)                                      # comes with R; load it
+id <- as.integer(commandArgs(trailingOnly = TRUE)[1])  # 1, 2, ..., 10
+r <- 200 * id
+cores <- as.integer(Sys.getenv("SLURM_CPUS_PER_TASK", detectCores()))
+se <- do.call(cbind, mclapply(1:1000, one_rep, mc.cores = cores))
+```
+
+The same script runs on both. `mclapply` works on Linux (the cluster)
+and Mac; on Windows, use `parLapply` (also in `parallel`) or
+`future.apply::future_lapply`.
+
+## Result
+
+![](mse.svg){width=70%}
+
+Each task averages over its 1000 replicates; `R/aggregate.R` merges the
+10 tasks into one MSE per $r$ and method. L-optimal subsampling has a
+smaller MSE than uniform at every $r$.
 
 ## Learn later (on your own)
 
-- **`LEARN_MORE.md`** in the repo: SSH keys (skip Duo), the Jupyter
-  portal, VS Code on a compute node, Globus, GPUs, parallel R inside one
-  job, `renv`, and more.
-- **Python** versions of every script: `python/` and `jobs/py_array.sh`.
-- **UConn HPC Knowledge Base:**
+- `LEARN_MORE.md` in the repo: SSH keys, Jupyter, VS Code, other
+  partitions, and more.
+- Python versions of the scripts: `python/` and `jobs/py_array.sh`.
+- UConn HPC Knowledge Base:
   <https://kb.uconn.edu/space/SH/27633025066/Getting+Started>
-
-> **Test small → submit → monitor → right-size → scale out → collect.**

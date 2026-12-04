@@ -1,528 +1,79 @@
-/**
- * A simple theme for reveal.js presentations, derived in the spirit of the
- * remark.js default fonts https://remarkjs.com/.
- *
- * This theme is Copyright (C) 2021-2026 Yuwen Gu - it is MIT licensed.
- */
+/* Plain theme: system fonts, large text, left-aligned, little padding. */
 
 /*-- scss:defaults --*/
 
-// Typography
-$font-family-sans-serif:      'Crimson Text', sans-serif;
-$font-family-monospace:       'Ubuntu Mono', monospace;
-$presentation-heading-font:   'Josefin Sans', sans-serif;
-$presentation-font-size-root: 30px;
+$font-family-sans-serif: -apple-system, "Helvetica Neue", Arial,
+  sans-serif;
+$font-family-monospace: Menlo, Consolas, "DejaVu Sans Mono", monospace;
+$presentation-heading-font: $font-family-sans-serif;
+$presentation-font-size-root: 34px;
+$presentation-line-height: 1.3;
 
-// Colors
-$body-bg:           #ffffff;
-$body-color:        #33474b;
-$link-color:        #4489ea;
-$link-color-hover:  #04b8ff;
-$selection-bg:      #26351C;
-$selection-color:   #ffffff;
+$body-bg: #ffffff;
+$body-color: #222222;
+$link-color: #1a5fb4;
+$presentation-heading-color: #000e2f;   // UConn navy
+$presentation-heading-font-weight: 600;
+$presentation-heading-text-transform: none;
+$presentation-heading-letter-spacing: normal;
+$presentation-h1-font-size: 1.6em;
+$presentation-h2-font-size: 1.3em;
 
-// Headings
-$presentation-heading-color:            #33474b;
-$presentation-heading-line-height:      1.0;
-$presentation-heading-letter-spacing:   normal;
-$presentation-heading-text-transform:   none;
-$presentation-heading-text-shadow:      none;
-$presentation-heading-font-weight:      normal;
-$presentation-h1-text-shadow:           none;
-$presentation-h1-font-size:             1.35em;
-$presentation-h2-font-size:             1.15em;
-$presentation-h3-font-size:             0.95em;
-$presentation-h4-font-size:             0.75em;
-
-// Layout
-$presentation-block-margin: 20px;
-
-// Custom (no Quarto built-in equivalent)
-$presentation-heading-margin:     0 0 20px 0;
-$presentation-subtitle-font-size: 1.00em;
-$presentation-quote-font:         'Special Elite', cursive;
-$link-color-dark:                 #25211c;
+$code-block-font-size: 0.75em;
+$code-block-bg: #f4f4f4;
+$code-block-border-color: #f4f4f4;
 
 /*-- scss:rules --*/
 
-@import url(https://fonts.googleapis.com/css?family=Ubuntu+Mono:400,700,400italic);
-@import url(https://fonts.googleapis.com/css?family=Special+Elite);
-@import url(https://fonts.googleapis.com/css2?family=Crimson+Text:ital@0;1&family=Sail&display=swap);
-@import url(https://fonts.googleapis.com/css?family=Josefin+Sans&display=swap);
-
-section.has-dark-background,
-section.has-dark-background h1,
-section.has-dark-background h2,
-section.has-dark-background h3,
-section.has-dark-background h4,
-section.has-dark-background h5,
-section.has-dark-background h6 {
-    color: #ffffff;
-}
-
-/*********************************************
- * GLOBAL STYLES
- *********************************************/
-
-.reveal-viewport {
-    background: #ffffff;
-    background-color: $body-bg;
-}
-
-.reveal ::selection {
-    color: $selection-color;
-    background: $selection-bg;
-    text-shadow: none;
-}
-
-.reveal ::-moz-selection {
-    color: $selection-color;
-    background: $selection-bg;
-    text-shadow: none;
-}
-
-.reveal .slides {
-    text-align: center;
-}
-
-.reveal .slides > section,
-.reveal .slides > section > section {
-    line-height: 1.2;
-    font-weight: inherit;
-}
-
-/*********************************************
- * HEADERS
- *********************************************/
-.reveal h1,
-.reveal h2,
-.reveal h3,
-.reveal h4,
-.reveal h5,
-.reveal h6 {
-    margin: $presentation-heading-margin;
-    color: $presentation-heading-color;
-    font-family: $presentation-heading-font;
-    font-weight: $presentation-heading-font-weight;
-    line-height: $presentation-heading-line-height;
-    letter-spacing: $presentation-heading-letter-spacing;
-    text-transform: $presentation-heading-text-transform;
-    text-shadow: $presentation-heading-text-shadow;
-    word-wrap: break-word;
-}
-
-.reveal h1 {
-    font-size: $presentation-h1-font-size;
+.reveal .slides section {
+  text-align: left;
 }
 
 .reveal h2 {
-    font-size: $presentation-h2-font-size;
+  margin: 0 0 0.5em 0;
+  padding-bottom: 0.15em;
+  border-bottom: 2px solid #dddddd;
 }
 
-.reveal h3 {
-    font-size: $presentation-h3-font-size;
-}
-
-.reveal h4,
-.reveal h5
-.reveal h6 {
-    font-size: $presentation-h4-font-size;
-}
-
-.reveal h1 {
-    text-shadow: $presentation-h1-text-shadow;
-}
-
-h1.title {
-    font-variant: small-caps;
-}
-
-.reveal .quarto-title-block .subtitle {
-    font-size: $presentation-subtitle-font-size;
-    padding-bottom: 15px;
-    border-bottom: 2px solid #EB811B;
-    text-align: center;
-}
-
-.reveal .quarto-title-block .quarto-title-author-name {
-    font-size: 0.8em !important;
-    font-family: $font-family-sans-serif;
-    text-align: center;
-}
-.reveal .quarto-title-block .date {
-    font-size: 0.8em !important;
-    font-family: $font-family-sans-serif;
-    text-align: center;
-}
-
-.level2 h1 {
-    font-size: 1.57em;
-    font-variant: small-caps;
-    text-transform: lowercase;
-}
-
-.slide h1 {
-    /* font-variant: small-caps; */
-    /* font-size: 1.67em; */
-    margin-left: 25px;
-    margin-right: 25px;
-    padding-bottom: 10px;
-    /* border-bottom: 2px solid #EB811B; */
-}
-
-/*********************************************
- * OTHER
- *********************************************/
-.reveal p {
-    text-align: left;
-    margin: $presentation-block-margin 0;
-    line-height: 1.3;
-}
-
-/* Remove trailing margins after titles */
-.reveal h1:last-child,
-.reveal h2:last-child,
-.reveal h3:last-child,
-.reveal h4:last-child,
-.reveal h5:last-child,
-.reveal h6:last-child {
-    margin-bottom: 0;
-}
-
-/* Ensure certain elements are never larger than the slide itself */
-.reveal img,
-.reveal video,
-.reveal iframe {
-    max-width: 95%;
-    max-height: 95%;
-}
-
-.reveal strong,
-.reveal b {
-    font-weight: bold;
-}
-
-.reveal em {
-    font-style: italic;
+.reveal ul,
+.reveal ol {
+  margin-left: 1em;
 }
 
 .reveal li {
-    margin: 5px 0;
+  margin: 0.25em 0;
 }
 
-.reveal ol,
-.reveal dl,
-.reveal ul {
-    display: inline-block;
-    text-align: left;
-    margin: 0 0 0 1em;
-    font-size: 0.925em;
+.reveal p {
+  margin: 0.5em 0;
 }
 
-.reveal ol {
-    list-style-type: decimal;
-}
-
-.reveal ul {
-    list-style-type: disc;
-}
-
-.reveal ul ul {
-    list-style-type: square;
-}
-
-.reveal ul ul ul {
-    list-style-type: circle;
-}
-
-.reveal ul ul,
-.reveal ul ol,
-.reveal ol ol,
-.reveal ol ul {
-    display: block;
-    margin-left: 40px;
-}
-
-.reveal dt {
-    font-weight: bold;
-}
-
-.reveal dd {
-    margin-left: 40px;
-}
-
-.reveal q,
-.reveal blockquote {
-    quotes: none;
-}
-
-.reveal blockquote {
-    font-family: $presentation-quote-font;
-    position: relative;
-    width: 70%;
-    margin: 20px auto;
-    padding-left: 1em;
-    border-left: 0.2em solid #039be5;
-    font-style: normal;
-    background: rgba(255, 255, 255, 0.05);
-    box-shadow: 0px 0px 0px rgba(0, 0, 0, 0.2);
-}
-
-.reveal blockquote p:first-child,
-.reveal blockquote p:last-child {
-    display: inline-block;
-}
-
-.reveal q {
-    font-style: italic;
-}
-
-.reveal code {
-    font-family: $font-family-monospace;
-    /* font-size: 0.9em; */
+.reveal pre {
+  width: 100%;
+  margin: 0.4em 0;
+  box-shadow: none;
 }
 
 .reveal table {
-    margin: auto;
-    border-collapse: collapse;
-    border-spacing: 0;
+  font-size: 0.85em;
+  margin: 0.3em 0;
 }
 
-.reveal table th {
-    font-weight: bold;
-}
-
-.reveal table th,
-.reveal table td {
-    text-align: left;
-    padding: 0.2em 0.5em 0.2em 0.5em;
-    border-bottom: 1px solid;
-}
-
-.reveal table th[align="center"],
-.reveal table td[align="center"] {
-    text-align: center;
-}
-
-.reveal table th[align="right"],
-.reveal table td[align="right"] {
-    text-align: right;
-}
-
-.reveal table tr:last-child td {
-    border-bottom: none;
-}
-
-.reveal sup {
-    vertical-align: super;
-}
-
-.reveal sub {
-    vertical-align: sub;
-}
-
-.reveal small {
-    display: inline-block;
-    font-size: 0.6em;
-    line-height: 1.2em;
-    vertical-align: top;
-}
-
-.reveal small * {
-    vertical-align: top;
-}
-
-/*********************************************
- * LINKS
- *********************************************/
-.reveal a {
-    line-height: 1.3em;
-    color: $link-color;
-    text-decoration: none;
-    -webkit-transition: color 0.15s ease;
-    -moz-transition: color 0.15s ease;
-    transition: color 0.15s ease;
-}
-
-.reveal a:hover {
-    color: $link-color-hover;
-    text-shadow: none;
-    border: none;
-}
-
-.reveal .roll span:after {
-    color: #ffffff;
-    background: $link-color-dark;
-}
-
-/*********************************************
- * IMAGES
- *********************************************/
-.reveal section img {
-    margin: 15px 0px;
-    background: rgba(255, 255, 255, 0.12);
-    border: 0px solid #000;
-    box-shadow: none;
-}
-
-.reveal section img.plain {
-    border: 0;
-    box-shadow: none;
-}
-
-.reveal a img {
-    -webkit-transition: all 0.15s linear;
-    -moz-transition: all 0.15s linear;
-    transition: all 0.15s linear;
-}
-
-.reveal a:hover img {
-    background: rgba(255, 255, 255, 0.2);
-    border-color: #51483D;
-    box-shadow: 0 0 20px rgba(0, 0, 0, 0.55);
-}
-
-/*********************************************
- * NAVIGATION CONTROLS
- *********************************************/
-.reveal .controls .navigate-left,
-.reveal .controls .navigate-left.enabled {
-    border-right-color: #51483D;
-}
-
-.reveal .controls .navigate-right,
-.reveal .controls .navigate-right.enabled {
-    border-left-color: #51483D;
-}
-
-.reveal .controls .navigate-up,
-.reveal .controls .navigate-up.enabled {
-    border-bottom-color: #51483D;
-}
-
-.reveal .controls .navigate-down,
-.reveal .controls .navigate-down.enabled {
-    border-top-color: #51483D;
-}
-
-.reveal .controls .navigate-left.enabled:hover {
-    border-right-color: #8b7c69;
-}
-
-.reveal .controls .navigate-right.enabled:hover {
-    border-left-color: #8b7c69;
-}
-
-.reveal .controls .navigate-up.enabled:hover {
-    border-bottom-color: #8b7c69;
-}
-
-.reveal .controls .navigate-down.enabled:hover {
-    border-top-color: #8b7c69;
-}
-
-/*********************************************
- * PROGRESS BAR
- *********************************************/
-.reveal .progress {
-    background: rgba(235, 129, 27, .4);
-}
-
-.reveal .progress span {
-    background: rgba(235, 129, 27, 1);
-    -webkit-transition: width 800ms cubic-bezier(0.26, 0.86, 0.44, 0.985);
-    -moz-transition: width 800ms cubic-bezier(0.26, 0.86, 0.44, 0.985);
-    transition: width 800ms cubic-bezier(0.26, 0.86, 0.44, 0.985);
-}
-
-/******************
-* Customization *
-******************/
-
-/* center images */
-.center {
-    margin: auto;
-    text-align: center;
-}
-
-p.center {
-    text-align: center;
-}
-
-/* flex boxes */
-.reveal .columns {
-    display: flex;
-    align-items: center;
-}
-.reveal .columns > .column {
-    flex: 1;
-}
-.reveal .columns > .column > :not(ul, ol) {
-  margin-left: 0.25rem;
-  margin-right: 0.25rem;
-}
-
-.reveal .columns > .column:first-child > :not(ul, ol) {
-  margin-right: 0.5rem;
-  margin-left: 0;
-}
-.reveal .columns > .column:last-child > :not(ul, ol) {
-  margin-right: 0;
-  margin-left: 0.5rem;
-}
-
-/* slide number customization */
 .reveal .slide-number {
-    right: 30px;
-    /* bottom: 25px; */
-    top: 25px;
-    font-size: 12px;
-    color: #4489ea;
-    background-color: transparent;
+  font-size: 16px;
+  background: transparent;
+  color: #888888;
 }
 
-/* highlight fragments in bold */
-/* https://www.scmgalaxy.com/tutorials/how-to-create-an-html-slide-presentation-in-reveal-js/ */
-.reveal .slides section .fragment.bold {
-    opacity: 1;
-    visibility: inherit;
+/* Title slide */
+.reveal .quarto-title-block h1.title {
+  font-size: 1.8em;
+  margin-bottom: 0.6em;
 }
 
-.reveal .slides section .fragment.bold.current-fragment{
-    font-weight: bold;
-    color: blue;
+.reveal .quarto-title-block .quarto-title-author-name,
+.reveal .quarto-title-block .date {
+  font-size: 0.9em;
 }
 
-.reveal .footer {
-    bottom: 0;
-    width: 100%;
-}
-
-.reveal .footer p {
-    text-align: center;
-    font-size: 12px;
-}
-
-.reveal .MathJax {
-    font-size: 0.85em !important; /* Adjust this value as needed */
-    line-height: normal;
-}
-
-.reveal figcaption {
-  display: none !important;
-}
-
-.slide-menu-button,
-.slide-chalkboard-buttons {
-  display: flex;
-  align-items: center;
-  line-height: 1;
-}
-
-.slide-menu-button a {
-  display: flex;
-  align-items: center;
-}
-
-/* ── Small text helper ────────────────────────────────── */
-.small-text { font-size: 0.82em; }
+.small-text { font-size: 0.8em; }

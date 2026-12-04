@@ -1,59 +1,53 @@
-# Simulation study: OLS vs Huber regression under heavy-tailed errors.
+# Simulation study: subsampling for logistic regression.
 #
-# Model:     y = 1 + 2 x + e,  x ~ N(0, 1)
-# Errors:    normal N(0, 1); t with 3 df; contaminated
-#            (90% N(0, 1), 10% N(0, 10^2))
-# Scenarios: n in {50, 200, 1000} x 3 error types = 9 scenarios
-# Each run:  B replications (default 2000) of ONE scenario; reports the
-#            bias and RMSE of the slope estimate for each method.
-# Seed:      20261203 + scenario id (different but reproducible per task)
+# Full data: N = 10000 observations, 5 covariates, x_i ~ N(0, I_5),
+#            P(y_i = 1 | x_i) = p_i = 1 / (1 + exp(-(b0 + x_i' b))),
+#            beta = (b0, b) = (0.5, 0.5, 0.5, 0.5, 0.5, 0.5).
+# Methods:   full     MLE on all N observations (reference);
+#            uniform  MLE on r observations drawn uniformly;
+#            lopt     L-optimal: r observations drawn with probability
+#                     proportional to |y_i - p_i| * ||(1, x_i)||, using
+#                     the true p_i; MLE weighted by 1 / probability (IPW).
+#            Subsamples are drawn with replacement.
+# Settings:  subsample size r = 200, 400, ..., 2000 (10 settings);
+#            setting id k gives r = 200 k.
+# Each run:  1000 replications of ONE setting, spread over the available
+#            cores (SLURM_CPUS_PER_TASK on the cluster, all cores on a
+#            laptop). Each replication draws new full data. Reports the
+#            MSE, the average of ||beta_hat - beta||^2, for each method.
+# Seed:      replication b of setting id uses set.seed(1000 * id + b), so
+#            results do not depend on the number of cores.
 #
-# Usage:     Rscript R/sim_one.R <scenario id, 1-9> [B]
+# Usage:     Rscript R/sim_one.R <setting id, 1-10>
 
-library(MASS)  # rlm(); ships with R, nothing to install
+library(parallel)  # mclapply(), detectCores(); comes with R, load it
 
-args <- commandArgs(trailingOnly = TRUE)
-id <- as.integer(args[1])
-B <- if (length(args) >= 2) as.integer(args[2]) else 2000
+id <- as.integer(commandArgs(trailingOnly = TRUE)[1])  # 1, 2, ..., 10
+r <- 200 * id
+N <- 10000
+beta <- rep(0.5, 6)  # intercept and 5 slopes
+cores <- as.integer(Sys.getenv("SLURM_CPUS_PER_TASK", detectCores()))
 
-grid <- expand.grid(
-  n = c(50, 200, 1000),
-  error = c("normal", "t3", "contaminated"),
-  stringsAsFactors = FALSE
-)
-stopifnot(!is.na(id), id >= 1, id <= nrow(grid))
-n <- grid$n[id]
-error <- grid$error[id]
-
-set.seed(20261203 + id)
-
-draw_errors <- function(n, type) {
-  switch(type,
-    normal = rnorm(n),
-    t3 = rt(n, df = 3),
-    contaminated = ifelse(runif(n) < 0.1, rnorm(n, sd = 10), rnorm(n))
-  )
+one_rep <- function(b) {
+  set.seed(1000 * id + b)
+  X <- matrix(rnorm(N * 5), N, 5)                    # full data
+  p <- plogis(beta[1] + drop(X %*% beta[-1]))
+  y <- rbinom(N, 1, p)
+  unif <- sample(N, r, replace = TRUE)               # uniform subsample
+  L_opt_prob <- abs(y - p) * sqrt(1 + rowSums(X^2))  # L-optimal
+  L_opt_prob <- L_opt_prob / sum(L_opt_prob)
+  lopt <- sample(N, r, replace = TRUE, prob = L_opt_prob)
+  w <- 1 / L_opt_prob[lopt]                          # IPW weights
+  est <- rbind(
+    full    = coef(glm(y ~ X, family = binomial)),
+    uniform = coef(glm(y[unif] ~ X[unif, ], family = binomial)),
+    lopt    = coef(glm(y[lopt] ~ X[lopt, ], family = quasibinomial,
+                       weights = w / mean(w))))
+  rowSums(sweep(est, 2, beta)^2)                     # ||beta_hat - beta||^2
 }
 
-one_rep <- function() {
-  x <- rnorm(n)
-  y <- 1 + 2 * x + draw_errors(n, error)
-  c(
-    ols = coef(lm(y ~ x))[[2]],
-    huber = coef(rlm(y ~ x, maxit = 50))[[2]]
-  )
-}
-
-est <- t(replicate(B, one_rep()))  # B x 2 matrix: columns ols, huber
-
-res <- data.frame(
-  scenario = id, n = n, error = error, method = colnames(est),
-  bias = colMeans(est) - 2,
-  rmse = sqrt(colMeans((est - 2)^2)),
-  B = B
-)
-
-dir.create("results", showWarnings = FALSE)
-out <- sprintf("results/scenario_%02d.csv", id)
-write.csv(res, out, row.names = FALSE)
-cat("Scenario", id, "( n =", n, ", errors =", error, ") ->", out, "\n")
+se <- do.call(cbind, mclapply(1:1000, one_rep, mc.cores = cores))
+res <- data.frame(setting = id, r = r, method = rownames(se),
+                  mse = rowMeans(se))
+write.csv(res, sprintf("results/setting_%02d.csv", id), row.names = FALSE)
+cat("Setting", id, "done, r =", r, "on", cores, "cores\n")
