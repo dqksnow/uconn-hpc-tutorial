@@ -1,4 +1,5 @@
-# conda env create -f python/environment.yml   (inside an srun session)
+# conda env create -f python/environment.yml
+# (on the cluster inside srun; also works on your laptop)
 name: stat-hpc
 channels:
   - conda-forge
@@ -8,3 +9,4 @@ dependencies:
   - numpy
   - pandas
   - statsmodels
+  - matplotlib

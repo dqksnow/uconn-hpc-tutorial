@@ -1,5 +1,9 @@
 ---
 title: "Statistical Computing on UConn HPC"
+author:
+  - Qingkai Dong
+  - Mingye Chen
+  - Prof. Yuwen Gu
 date: 2026-12-04
 format:
   revealjs:
@@ -366,6 +370,6 @@ smaller MSE than uniform at every $r$.
 
 - `LEARN_MORE.md` in the repo: SSH keys, Jupyter, VS Code, other
   partitions, and more.
-- Python versions of the scripts: `python/` and `jobs/py_array.sh`.
+- Python versions of the scripts: `python/` and `jobs/py_*.sh`.
 - UConn HPC Knowledge Base:
   <https://kb.uconn.edu/space/SH/27633025066/Getting+Started>
